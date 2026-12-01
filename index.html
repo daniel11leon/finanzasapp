@@ -128,7 +128,14 @@ tfoot td{font-weight:800;border-bottom:0}
   .fab{bottom:calc(76px + env(safe-area-inset-bottom));right:16px}
   #toast{bottom:150px}
 }
-@media (max-width:560px){.g2{grid-template-columns:minmax(0,1fr)}.kpi b{font-size:19px}}
+@media (max-width:560px){.g2{grid-template-columns:minmax(0,1fr)}.kpi b{font-size:19px}
+.row.fx{flex-wrap:wrap;row-gap:8px;column-gap:8px}
+.row.fx .amt{font-size:15px}
+.row.fx .btn.sm{padding:6px 10px}
+.row.fx .grow{flex:1 1 calc(100% - 52px)}
+.row.fx .pill{margin-left:50px}
+.row.fx .amt{margin-left:auto}
+}
 </style>
 </head>
 <body>
@@ -352,7 +359,7 @@ resumen:function(){
   h+='<div class="card"><h3>Gastos por categoría</h3><div class="donutwrap">'+donut(top,exp)+'<div class="legend">'+top.map(function(c){return '<div><i style="background:'+c.color+'"></i><span>'+esc(c.name)+'</span><b>'+Math.round(c.v/exp*100)+'%</b></div>';}).join('')+'</div></div></div>';
   h+='<div class="card"><h3>Últimos 6 meses</h3>'+(isCard?bars(months,{a:'a',b:'b',al:'Recurrentes',bl:'Compras',ac:'var(--brand)',bc:'var(--out)'}):bars(months))+'</div></div>';
   h+='<div class="grid g2" style="margin-bottom:14px">';
-  h+='<div class="card"><h3>Fijos pendientes <small>'+pend.length+' por registrar</small></h3>'+(pend.length?pend.slice(0,5).map(function(f){var st=fixedStatus(f,m);return '<div class="row"><span class="ic">'+catIcon(f.category)+'</span><span class="grow"><b>'+esc(f.name)+'</b><small>Día '+esc(f.day)+' · '+(f.type==='gasto'?'gasto':'ingreso')+'</small></span><span class="pill '+st+'">'+st+'</span><b class="amt">'+money(f.amount)+'</b><button class="btn sm" data-a="payFixed" data-id="'+esc(f.id)+'">Registrar</button></div>';}).join(''):emptyCard(act('fixed').length?'Todo al día este mes ✓':'Aún no tienes gastos fijos'))+'</div>';
+  h+='<div class="card"><h3>Fijos pendientes <small>'+pend.length+' por registrar</small></h3>'+(pend.length?pend.slice(0,5).map(function(f){var st=fixedStatus(f,m);return '<div class="row fx"><span class="ic">'+catIcon(f.category)+'</span><span class="grow"><b>'+esc(f.name)+'</b><small>Día '+esc(f.day)+' · '+(f.type==='gasto'?'gasto':'ingreso')+'</small></span><span class="pill '+st+'">'+st+'</span><b class="amt">'+money(f.amount)+'</b><button class="btn sm" data-a="payFixed" data-id="'+esc(f.id)+'">Registrar</button></div>';}).join(''):emptyCard(act('fixed').length?'Todo al día este mes ✓':'Aún no tienes gastos fijos'))+'</div>';
   h+='<div class="card"><h3>Presupuestos <small>'+monthLabel(m)+(all?'':' · todas las cuentas')+'</small></h3>'+(buds.length?buds.map(function(x){var l=x.b.limit;return '<div style="padding:7px 0"><div style="display:flex;justify-content:space-between;gap:8px"><span>'+catIcon(x.b.category)+' '+esc(x.b.category)+'</span><span class="'+(x.spent>l?'neg':'')+'"><b>'+money(x.spent)+'</b> / '+money(l)+'</span></div>'+progress(x.spent,l)+'</div>';}).join(''):emptyCard('Define límites en <b>Presupuestos</b>'))+'</div></div>';
   h+='<div class="grid g2"><div class="card"><h3>Movimientos recientes <button class="btn sm" data-a="goto" data-v="movimientos">Ver todos</button></h3>'+(recent.length?recent.map(txRow).join(''):emptyCard('Sin movimientos de esta cuenta en el mes'))+'</div>';
   h+='<div class="card"><h3>Ahorros <button class="btn sm" data-a="goto" data-v="metas">Ver</button></h3>'+(goals.length?goals.map(function(g){var has=g.target>0,p=has?Math.min(100,g.saved/g.target*100):0;return '<div style="padding:7px 0"><div style="display:flex;justify-content:space-between"><span>🐷 '+esc(g.name)+'</span><b>'+(has?Math.round(p)+'%':money(g.saved))+'</b></div>'+(has?progress(g.saved,g.target):'')+'</div>';}).join(''):emptyCard('Crea tu primer ahorro'))+'</div></div>';
@@ -374,7 +381,7 @@ fijos:function(){
   var pendCount=fx.filter(function(f){return f.active&&fixedStatus(f,m)!=='pagado';}).length;
   var sec=function(title,list){return '<div class="card" style="margin-bottom:14px"><h3>'+title+'</h3>'+(list.length?list.map(function(f){
     var st=f.active?fixedStatus(f,m):'inactivo';
-    return '<div class="row"><span class="ic" style="background:'+catColor(f.category)+'22">'+catIcon(f.category)+'</span><button class="grow" style="border:0;background:none;text-align:left;padding:0" data-a="editFixed" data-id="'+esc(f.id)+'"><b>'+esc(f.name)+'</b><small>Día '+esc(f.day)+' · '+esc(f.category)+(f.account?' · '+esc(f.account):'')+'</small></button><span class="pill '+st+'">'+st+'</span><b class="amt">'+money(f.amount)+'</b>'+(f.active&&st!=='pagado'?'<button class="btn sm" data-a="payFixed" data-id="'+esc(f.id)+'">Registrar</button>':'')+'</div>';
+    return '<div class="row fx"><span class="ic" style="background:'+catColor(f.category)+'22">'+catIcon(f.category)+'</span><button class="grow" style="border:0;background:none;text-align:left;padding:0" data-a="editFixed" data-id="'+esc(f.id)+'"><b>'+esc(f.name)+'</b><small>Día '+esc(f.day)+' · '+esc(f.category)+(f.account?' · '+esc(f.account):'')+'</small></button><span class="pill '+st+'">'+st+'</span><b class="amt">'+money(f.amount)+'</b>'+(f.active&&st!=='pagado'?'<button class="btn sm" data-a="payFixed" data-id="'+esc(f.id)+'">Registrar</button>':'')+'</div>';
   }).join(''):emptyCard('Nada por aquí todavía'))+'</div>';};
   return '<div class="grid g4" style="margin-bottom:14px">'+
    '<div class="card kpi"><small>Gastos fijos / mes</small><b class="out">'+money(sum(gastos))+'</b></div>'+
