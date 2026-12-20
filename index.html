@@ -129,6 +129,7 @@ tfoot td{font-weight:800;border-bottom:0}
   #toast{bottom:150px}
 }
 @media (max-width:560px){.g2{grid-template-columns:minmax(0,1fr)}.kpi b{font-size:19px}
+.sumbar .kpi b{font-size:16.5px;white-space:nowrap}
 .row.fx{flex-wrap:wrap;row-gap:8px;column-gap:8px}
 .row.fx .amt{font-size:15px}
 .row.fx .btn.sm{padding:6px 10px}
@@ -180,6 +181,8 @@ function $(s,r){return (r||document).querySelector(s);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function pad(n){return String(n).padStart(2,'0');}
 function uid(p){return p+'_'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function nowTime(){var d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes());}
+function fmtTime(h){if(!/^\d{1,2}:\d{2}/.test(String(h||'')))return '';var p=String(h).split(':'),hh=+p[0],mm=p[1].slice(0,2);return ((hh%12)||12)+':'+mm+' '+(hh<12?'a. m.':'p. m.');}
 function todayStr(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
 function curMonth(){return todayStr().slice(0,7);}
 function shiftMonth(m,delta){var p=m.split('-').map(Number),y=p[0],mo=p[1]+delta;while(mo>12){mo-=12;y++;}while(mo<1){mo+=12;y--;}return y+'-'+pad(mo);}
@@ -239,12 +242,12 @@ function byCategory(list){
   return Object.keys(map).map(function(n){return {name:n,v:map[n]};}).sort(function(a,b){return b.v-a.v;});
 }
 function spentIn(cat,m){return txIn(m).filter(function(t){return t.type==='gasto'&&t.category===cat;}).reduce(function(s,t){return s+Number(t.amount);},0);}
-function cmpTx(a,b){return a.date<b.date?1:a.date>b.date?-1:(b.updatedAt||0)-(a.updatedAt||0);}
+function cmpTx(a,b){if(a.date!==b.date)return a.date<b.date?1:-1;var ta=a.time||'',tb=b.time||'';if(ta!==tb)return ta<tb?1:-1;return (b.updatedAt||0)-(a.updatedAt||0);}
 function fixedTx(f,m){return act('transactions').find(function(t){return t.fixedId===f.id&&String(t.date).slice(0,7)===m;});}
 function fixedDate(f,m){return m+'-'+pad(Math.min(Math.max(Number(f.day)||1,1),daysIn(m)));}
 function fixedStatus(f,m){if(fixedTx(f,m))return 'pagado';return fixedDate(f,m)<todayStr()?'vencido':'pendiente';}
 function payFixed(f,m){
-  put('transactions',{id:uid('t'),date:fixedDate(f,m),type:f.type,amount:Number(f.amount),category:f.category,description:f.name,account:f.account||'',fixedId:f.id});
+  put('transactions',{id:uid('t'),date:fixedDate(f,m),type:f.type,amount:Number(f.amount),category:f.category,description:f.name,account:f.account||'',fixedId:f.id,time:nowTime()});
 }
 function accounts(){
   var seen={},out=[];
@@ -317,7 +320,7 @@ function progress(spent,limit){
 
 /* ================= Vistas ================= */
 function txRow(t){
-  return '<button class="row" data-a="editTx" data-id="'+esc(t.id)+'"><span class="ic" style="background:'+catColor(t.category)+'22">'+catIcon(t.category)+'</span><span class="grow"><b>'+esc(t.description||t.category)+'</b><small>'+esc(t.category)+(t.account?' · '+esc(t.account):'')+(t.fixedId?' · fijo':'')+'</small></span><span class="amt '+esc(t.type)+'">'+(t.type==='gasto'?'−':'+')+money(t.amount)+'</span></button>';
+  return '<button class="row" data-a="editTx" data-id="'+esc(t.id)+'"><span class="ic" style="background:'+catColor(t.category)+'22">'+catIcon(t.category)+'</span><span class="grow"><b>'+esc(t.description||t.category)+'</b><small>'+(t.time?esc(fmtTime(t.time))+' · ':'')+esc(t.category)+(t.account?' · '+esc(t.account):'')+(t.fixedId?' · fijo':'')+'</small></span><span class="amt '+esc(t.type)+'">'+(t.type==='gasto'?'−':'+')+money(t.amount)+'</span></button>';
 }
 function emptyCard(msg){return '<div class="empty">'+msg+'</div>';}
 
@@ -547,11 +550,11 @@ function num(v){var n=parseFloat(v);return isFinite(n)?n:0;}
 
 function openTx(t){
   var isNew=!t.id;
-  t=Object.assign({type:'gasto',date:ui.month===curMonth()?todayStr():ui.month+'-01',amount:'',category:'',description:'',account:lastAccount()},t);
+  t=Object.assign({type:'gasto',date:ui.month===curMonth()?todayStr():ui.month+'-01',time:isNew?nowTime():'',amount:'',category:'',description:'',account:lastAccount()},t);
   openModal('<h3>'+(isNew?'Nuevo movimiento':'Editar movimiento')+'</h3><form id="f" autocomplete="off">'+segHtml(t.type)+
    '<label>Monto<input name="amount" type="number" inputmode="decimal" step="any" min="0" required value="'+esc(t.amount)+'"></label><div class="hint" id="amtHint"></div>'+
    '<label>Categoría<select name="category">'+catOptions(t.type,t.category)+'</select></label>'+
-   '<label>Fecha<input name="date" type="date" required value="'+esc(t.date)+'"></label>'+acctSelect(t.account)+
+   '<div class="g2" style="gap:10px"><label>Fecha<input name="date" type="date" required value="'+esc(t.date)+'"></label><label>Hora<input name="time" type="time" value="'+esc(t.time||'')+'"></label></div>'+acctSelect(t.account)+
    '<label>Descripción<input name="description" maxlength="80" placeholder="Opcional" value="'+esc(t.description)+'"></label>'+
    (t.fixedId?'<p class="note" style="margin:0 0 12px">🔁 Este movimiento viene de un gasto fijo.</p>':'<label style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" name="mkFixed"> 🔁 Repetir cada mes (convertir en fijo)</label>')+
    '<div class="btns">'+(isNew?'':'<button type="button" class="btn danger left" data-a="delTx" data-id="'+esc(t.id)+'">Eliminar</button>')+'<button type="button" class="btn" data-a="closeModal">Cancelar</button>'+(isNew?'<button type="submit" class="btn" data-more="1">Guardar y otro</button>':'')+'<button type="submit" class="btn primary">Guardar</button></div></form>',
@@ -568,9 +571,9 @@ function openTx(t){
         fid=uid('f');madeFixed=true;
         put('fixed',{id:fid,name:f.description.value.trim()||f.category.value,type:f.type.value,amount:amount,day:Math.min(31,Math.max(1,parseInt(String(f.date.value).slice(8,10),10)||1)),category:f.category.value,account:acc,active:1});
       }
-      put('transactions',{id:t.id||uid('t'),date:f.date.value,type:f.type.value,amount:amount,category:f.category.value,description:f.description.value.trim(),account:acc,fixedId:fid});
+      put('transactions',{id:t.id||uid('t'),date:f.date.value,type:f.type.value,amount:amount,category:f.category.value,description:f.description.value.trim(),account:acc,fixedId:fid,time:f.time.value||''});
       toast(madeFixed?'Guardado y agregado a Fijos':'Guardado');
-      if(more){openTx({type:f.type.value,date:f.date.value,account:acctVal(f)});}else closeModal();
+      if(more){openTx({type:f.type.value,date:f.date.value,account:acctVal(f),time:nowTime()});}else closeModal();
       render();
     });
   });
@@ -741,7 +744,7 @@ var actions={
   exportJson:function(){download('finanzasapp-respaldo-'+todayStr()+'.json',JSON.stringify({app:'FinanzasApp',version:1,exportedAt:new Date().toISOString(),data:db},null,1),'application/json');},
   exportCsv:function(){
     var q=function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"';};
-    var rows=['Fecha,Tipo,Monto,Categoría,Descripción,Cuenta'].concat(act('transactions').sort(cmpTx).map(function(t){return [t.date,t.type,t.amount,t.category,t.description,t.account].map(q).join(',');}));
+    var rows=['Fecha,Hora,Tipo,Monto,Categoría,Descripción,Cuenta'].concat(act('transactions').sort(cmpTx).map(function(t){return [t.date,t.time||'',t.type,t.amount,t.category,t.description,t.account].map(q).join(',');}));
     download('movimientos-'+todayStr()+'.csv','﻿'+rows.join('\n'),'text/csv');
   },
   importJson:function(){$('#file').click();},
