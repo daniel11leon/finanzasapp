@@ -197,7 +197,7 @@ function toast(msg){var t=$('#toast');t.textContent=msg;t.classList.add('show');
 /* ================= Estado ================= */
 var settings=loadSettings();
 var db=loadDB();
-var ui={view:'resumen',month:curMonth(),q:'',ftype:'todos',fcat:'',card:''};
+var ui={view:'resumen',month:curMonth(),q:'',ftype:'todos',fcat:'',facct:'',fxacct:'',card:''};
 var nf,nfc;
 setFormats();
 
@@ -278,6 +278,7 @@ function carryBefore(m,match){
   var d=0;act('transactions').forEach(function(t){if(String(t.date).slice(0,7)>=m)return;if(match&&!match(t.account))return;var a=Number(t.amount||0);d+=(t.type==='ingreso'?a:-a);});
   return d;
 }
+function fxMatch(f){return !ui.fxacct||norm(f.account)===norm(ui.fxacct);}
 function sumAmt(l){return l.reduce(function(s,t){return s+Number(t.amount||0);},0);}
 
 /* ----- Cuenta elegida en el Resumen ----- */
@@ -370,14 +371,17 @@ resumen:function(){
 },
 
 movimientos:function(){
+  if(ui.facct&&!accounts().some(function(x){return norm(x)===norm(ui.facct);}))ui.facct='';
   return '<div class="tools"><input type="search" id="q" placeholder="Buscar descripción, categoría o cuenta" value="'+esc(ui.q)+'">'+
-   '<select id="fcat"><option value="">Todas las categorías</option>'+act('categories').map(function(c){return '<option value="'+esc(c.name)+'"'+(ui.fcat===c.name?' selected':'')+'>'+esc(c.icon+' '+c.name)+'</option>';}).join('')+'</select>'+
+   '<div style="display:flex;gap:8px"><select id="fcat" style="flex:1;min-width:0"><option value="">Categorías</option>'+act('categories').map(function(c){return '<option value="'+esc(c.name)+'"'+(ui.fcat===c.name?' selected':'')+'>'+esc(c.icon+' '+c.name)+'</option>';}).join('')+'</select>'+
+   '<select id="facct" style="flex:1;min-width:0"><option value="">Cuentas</option>'+accounts().map(function(a){return '<option value="'+esc(a)+'"'+(norm(ui.facct)===norm(a)&&ui.facct?' selected':'')+'>'+(isCardName(a)?'💳 ':'')+esc(a)+'</option>';}).join('')+'</select></div>'+
    '<div class="chips">'+['todos','gasto','ingreso'].map(function(t){return '<button class="chip'+(ui.ftype===t?' on':'')+'" data-a="ftype" data-v="'+t+'">'+(t==='todos'?'Todos':t==='gasto'?'Gastos':'Ingresos')+'</button>';}).join('')+'</div></div>'+
    '<div id="txSum">'+txSumHtml()+'</div><div class="card" id="txList">'+txListHtml()+'</div>';
 },
 
 fijos:function(){
-  var m=ui.month,fx=act('fixed').sort(function(a,b){return a.day-b.day;});
+  var m=ui.month,fx=act('fixed').filter(fxMatch).sort(function(a,b){return a.day-b.day;});
+  if(ui.fxacct&&!accounts().some(function(x){return norm(x)===norm(ui.fxacct);}))ui.fxacct='';
   var gastos=fx.filter(function(f){return f.type==='gasto'&&f.active;}),ingresos=fx.filter(function(f){return f.type==='ingreso'&&f.active;});
   var sum=function(l){return l.reduce(function(s,f){return s+Number(f.amount);},0);};
   var paid=sum(gastos.filter(function(f){return fixedStatus(f,m)==='pagado';}));
@@ -391,7 +395,7 @@ fijos:function(){
    '<div class="card kpi"><small>Ingresos fijos / mes</small><b class="in">'+money(sum(ingresos))+'</b></div>'+
    '<div class="card kpi"><small>Libre tras fijos</small><b class="'+(sum(ingresos)-sum(gastos)<0?'neg':'')+'">'+money(sum(ingresos)-sum(gastos))+'</b></div>'+
    '<div class="card kpi"><small>Pagado en '+monthShort(m)+'</small><b>'+money(paid)+'</b><em>de '+money(sum(gastos))+'</em></div></div>'+
-   '<div class="tools"><button class="btn primary" data-a="addFixed">+ Nuevo fijo</button>'+(pendCount?'<button class="btn" data-a="payAll">Registrar todos los pendientes ('+pendCount+')</button>':'')+'</div>'+
+   '<div class="tools"><select id="fxacct"><option value="">Todas las cuentas y tarjetas</option>'+accounts().map(function(a){return '<option value="'+esc(a)+'"'+(ui.fxacct&&norm(ui.fxacct)===norm(a)?' selected':'')+'>'+(isCardName(a)?'💳 ':'')+esc(a)+'</option>';}).join('')+'</select><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-a="addFixed">+ Nuevo fijo</button>'+(pendCount?'<button class="btn" data-a="payAll">Registrar todos los pendientes ('+pendCount+')</button>':'')+'</div></div>'+
    sec('Gastos fijos',fx.filter(function(f){return f.type==='gasto';}))+sec('Ingresos fijos',fx.filter(function(f){return f.type==='ingreso';}))+
    '<p class="note">«Registrar» crea el movimiento del mes con la fecha de cada fijo. Se marca como pagado y no se duplica.</p>';
 },
@@ -493,6 +497,7 @@ function filteredTx(){
     if(String(t.date).slice(0,7)!==ui.month)return false;
     if(ui.ftype!=='todos'&&t.type!==ui.ftype)return false;
     if(ui.fcat&&t.category!==ui.fcat)return false;
+    if(ui.facct&&norm(t.account)!==norm(ui.facct))return false;
     if(q&&(t.description+' '+t.category+' '+t.account).toLowerCase().indexOf(q)<0)return false;
     return true;
   }).sort(cmpTx);
@@ -708,7 +713,7 @@ var actions={
   delFixed:function(d){if(confirm('¿Eliminar este gasto fijo? Los movimientos ya registrados se conservan.')){del('fixed',d.id);closeModal();render();}},
   payFixed:function(d){var f=find('fixed',d.id);if(f){payFixed(f,ui.month);toast('Registrado: '+f.name);render();}},
   payAll:function(){
-    var list=act('fixed').filter(function(f){return f.active&&!fixedTx(f,ui.month);});
+    var list=act('fixed').filter(function(f){return f.active&&fxMatch(f)&&!fixedTx(f,ui.month);});
     list.forEach(function(f){payFixed(f,ui.month);});toast(list.length+' movimientos registrados');render();
   },
   addBudget:function(){openBudget({});},
@@ -768,6 +773,8 @@ document.addEventListener('change',function(e){
   if(t.id==='racct'){settings.resumenAcct=t.value;saveSettings();render();return;}
   if(t.name==='accountSel'){var inp=t.form.elements.accountNew;inp.style.display=t.value==='__new'?'block':'none';if(t.value==='__new')inp.focus();return;}
   if(t.id==='fcat'){ui.fcat=t.value;updateTx();return;}
+  if(t.id==='facct'){ui.facct=t.value;updateTx();return;}
+  if(t.id==='fxacct'){ui.fxacct=t.value;render();return;}
   if(t.dataset&&t.dataset.set){
     settings[t.dataset.set]=t.value.trim();saveSettings();
     if(t.dataset.set==='currency'){setFormats();render();}
